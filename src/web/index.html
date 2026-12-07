@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prose 2000 Reborn</title>
+<style>
+	:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.45; }
+	body { max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+	h1 { margin-bottom: 0.2rem; }
+	section { border: 1px solid #8884; border-radius: 8px; padding: 0.5rem 1rem 1rem; margin: 1rem 0; }
+	textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 0.4rem; }
+	.row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; margin: 0.6rem 0; }
+	.examples button { font-size: 0.85em; }
+	button.go { font-size: 1.05em; padding: 0.35rem 1.2rem; }
+	output { display: inline-block; min-width: 2.5em; }
+	#status { min-height: 1.5em; }
+	#status.error { color: #d33; }
+	#phonemes { font-family: ui-monospace, monospace; font-size: 0.9em; overflow-wrap: anywhere; min-height: 1.4em; }
+	details { margin-top: 0.6rem; font-size: 0.9em; }
+	code { font-family: ui-monospace, monospace; }
+	dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; }
+	dd { margin: 0; }
+</style>
+</head>
+<body>
+<h1>Prose 2000 Reborn</h1>
+<p>The Speech Plus Prose 2000 text-to-speech synthesizer (1980s), running in your browser as WebAssembly. Its
+8086 firmware and its µPD7720 formant-synthesis DSP program were decompiled to C, checked sample for sample
+against an emulation of the original ROMs, and this page runs that C. Like the real unit, it speaks at 10 kHz.
+<a href="https://github.com/rommix0/prose2000_reborn">Source on GitHub</a>.</p>
+
+<div class="row">
+	<label>Firmware
+		<select id="firmware">
+			<option value="341">v3.4.1</option>
+			<option value="11">v1.1 (1983)</option>
+		</select>
+	</label>
+	<label>Voice
+		<select id="voice">
+			<option value="0">0</option>
+			<option value="1">1</option>
+			<option value="2">2</option>
+		</select>
+	</label>
+	<button id="stop" type="button">Stop</button>
+</div>
+<p id="status" role="status">Loading the synthesizer…</p>
+
+<section>
+	<h2>Speak</h2>
+	<div class="row examples">
+		Examples:
+		<button type="button" data-text="intro">Introduction</button>
+		<button type="button" data-text="numbers">Numbers and abbreviations</button>
+		<button type="button" data-text="commands">Inline commands</button>
+		<button type="button" data-text="phonemes">Phoneme input</button>
+	</div>
+	<textarea id="text" rows="5" aria-label="Text to speak"></textarea>
+	<div class="row">
+		<label>Rate <input id="rate" type="range" min="50" max="250" step="1"></label>
+		<output id="rate-out"></output> wpm
+		<label>Pitch <input id="pitch" type="range" min="50" max="200" step="1"></label>
+		<output id="pitch-out"></output>
+		<label>Volume <input id="volume" type="range" min="0" max="15" step="1" value="15"></label>
+		<output id="volume-out">15</output>
+	</div>
+	<div class="row">
+		<label><input id="wordmode" type="checkbox"> Word mode</label>
+		<label><input id="punct" type="checkbox"> Speak punctuation</label>
+		<button id="speak" class="go" type="button" disabled>Speak</button>
+		<button id="save" type="button" disabled>Save WAV</button>
+	</div>
+	<div id="phonemes" aria-label="Phonemes"></div>
+	<details>
+		<summary>Inline commands</summary>
+		<p>The Prose takes commands in the text as <code>ESC [ n letter</code>. Type <code>\e</code> for ESC. Each one
+		holds until it is changed, and takes effect at that point in the speech.</p>
+		<dl>
+			<dt><code>\e[1V</code></dt><dd>voice 0 to 2</dd>
+			<dt><code>\e[200r</code></dt><dd>rate, 50 to 250 words per minute</dd>
+			<dt><code>\e[120p</code></dt><dd>pitch, 50 to 200; 0 whispers</dd>
+			<dt><code>\e[5a</code></dt><dd>attenuation 0 to 15 (larger is quieter)</dd>
+			<dt><code>\e[150s</code></dt><dd>a pause: about 10 ms per unit above 49</dd>
+			<dt><code>\e[0P</code> / <code>\e[1P</code></dt><dd>word mode / normal phrasing</dd>
+			<dt><code>\e[1I</code> … <code>\e[0I</code></dt>
+			<dd>phoneme input: the phonemes shown under the Speak button, with stress digits, can be typed back in</dd>
+		</dl>
+		<p>Voice selection, fast reading, speaking punctuation and phoneme display are features of v3.4.1. The v1.1
+		firmware's own DSP program is lost, so its frames play on v3.4.1's DSP model.</p>
+	</details>
+</section>
+
+<script type="module">
+const TEXTS = {
+	intro: "Hello. I am the Prose 2000, a text to speech synthesizer from Speech Plus. Every word you hear is built " +
+		"from rules and formant resonators, as I read it.",
+	numbers: "On March 3rd, 1986, we shipped 1,250 units at $12.50 each. Call 555-0123 at 10:30 a.m., " +
+		"or ask Dr. Smith on St. James St.",
+	commands: "This is voice zero. \\e[1VThis is voice one. \\e[2VAnd this is voice two. \\e[0VI can speak " +
+		"\\e[60rslowly, \\e[250ror quickly. \\e[150rI can raise my pitch, \\e[160plike this, \\e[85pand stop " +
+		"\\e[150s for a moment.",
+	phonemes: "Phonemes can be typed directly: \\e[1IHeLO1 ,MIFRe1NDp . \\e[0IAnd back to text.",
+};
+// the library's defaults (API.md)
+const DEFAULTS = { 341: { rate: 150, pitch: 85 }, 11: { rate: 160, pitch: 75 } };
+const SAMPLE_RATE = 10000;
+
+const $ = (id) => document.getElementById(id);
+$("text").value = TEXTS.intro;
+for (const b of document.querySelectorAll("[data-text]")) b.onclick = () => { $("text").value = TEXTS[b.dataset.text]; };
+for (const id of ["rate", "pitch", "volume"]) $(id).oninput = () => { $(id + "-out").value = $(id).value; };
+
+function report(text, isError) {
+	$("status").textContent = text;
+	$("status").classList.toggle("error", isError);
+}
+
+let w, bytes;
+const version = () => +$("firmware").value;
+
+// a fresh instance, also after a trap (the firmware's fatal errors end in one, see libc/prose_libc.h)
+async function load() {
+	w = (await WebAssembly.instantiate(bytes, { Math })).instance.exports;
+	const err = w.web_open(version());
+	if (err) throw new Error(`prose_open failed (${err})`);
+}
+
+function setDefaults() {
+	const d = DEFAULTS[version()];
+	$("rate").value = $("rate-out").value = d.rate;
+	$("pitch").value = $("pitch-out").value = d.pitch;
+	for (const id of ["voice", "punct"]) $(id).disabled = version() !== 341;
+}
+
+try {
+	// instantiate from bytes so the page works whatever type the server gives .wasm files
+	bytes = await (await fetch("prose.wasm")).arrayBuffer();
+	setDefaults();
+	await load();
+} catch (e) {
+	report(`The synthesizer didn't load: ${e.message}`, true);
+	throw e;
+}
+$("speak").disabled = $("save").disabled = false;
+report("Ready.", false);
+
+$("firmware").onchange = async () => {
+	setDefaults();
+	await load();
+	$("phonemes").textContent = "";
+};
+
+let ctx, playing, lastPcm;
+
+function stop() {
+	if (playing) playing.stop();
+	playing = null;
+}
+$("stop").onclick = stop;
+
+function errorText(code) {
+	const p = w.prose_error_string(code);
+	const m = new Uint8Array(w.memory.buffer, p);
+	return new TextDecoder().decode(m.subarray(0, m.indexOf(0)));
+}
+
+// copies a C string into the module; web_alloc can grow its memory, so read memory.buffer after it
+function putString(s) {
+	const b = new TextEncoder().encode(s + "\0");
+	const p = w.web_alloc(b.length);
+	new Uint8Array(w.memory.buffer, p, b.length).set(b);
+	return p;
+}
+
+function applySettings() {
+	const h = w.web_handle();
+	w.prose_set_voice(h, +$("voice").value);
+	w.prose_set_rate(h, +$("rate").value);
+	w.prose_set_pitch(h, +$("pitch").value);
+	w.prose_set_volume(h, +$("volume").value);
+	w.prose_set_word_mode(h, $("wordmode").checked ? 1 : 0);
+	w.prose_set_speak_punctuation(h, $("punct").checked ? 1 : 0);
+}
+
+// the phoneme string of the text at p; like snprintf, a too small buffer returns the length needed
+function phonemesOf(p, size) {
+	const out = w.web_alloc(size);
+	const k = w.prose_text_to_phoneme(w.web_handle(), p, out, size);
+	const s = k < 0 ? "" : new TextDecoder().decode(new Uint8Array(w.memory.buffer, out, Math.min(k, size - 1)));
+	w.web_free(out);
+	return k >= size ? phonemesOf(p, k + 1) : s;
+}
+
+// speaks the text into the module's buffer: the samples as floats, and the phonemes
+function synthesize() {
+	const text = $("text").value.replaceAll("\\e", "\x1b");
+	applySettings();
+	const p = putString(text);
+	try {
+		const n = w.web_speak(p);
+		if (n < 0) throw new Error(errorText(n));
+		const pcm = Int16Array.from(new Int16Array(w.memory.buffer, w.web_pcm(), n));
+		return { pcm, phonemes: phonemesOf(p, 2 * text.length + 64) };
+	} finally {
+		w.web_free(p);
+	}
+}
+
+async function run(then) {
+	const t0 = performance.now();
+	let r;
+	try {
+		r = synthesize();
+	} catch (e) {
+		report(`The synthesizer stopped: ${e.message}. It has been restarted.`, true);
+		await load();
+		return;
+	}
+	lastPcm = r.pcm;
+	$("phonemes").textContent = r.phonemes;
+	report(`${(r.pcm.length / SAMPLE_RATE).toFixed(1)} s of sound, made in ${(performance.now() - t0).toFixed(0)} ms.`, false);
+	then(r.pcm);
+}
+
+$("speak").onclick = () => run((pcm) => {
+	stop();
+	ctx ??= new AudioContext();
+	const buf = ctx.createBuffer(1, Math.max(pcm.length, 1), SAMPLE_RATE);
+	buf.copyToChannel(Float32Array.from(pcm, (s) => s / 32768), 0);
+	playing = ctx.createBufferSource();
+	playing.buffer = buf;
+	playing.connect(ctx.destination);
+	playing.start();
+});
+
+$("save").onclick = () => run((pcm) => {
+	const v = new DataView(new ArrayBuffer(44 + 2 * pcm.length));
+	const tag = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+	tag(0, "RIFF"); v.setUint32(4, 36 + 2 * pcm.length, true); tag(8, "WAVEfmt ");
+	v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+	v.setUint32(24, SAMPLE_RATE, true); v.setUint32(28, 2 * SAMPLE_RATE, true);
+	v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+	tag(36, "data"); v.setUint32(40, 2 * pcm.length, true);
+	pcm.forEach((s, i) => v.setInt16(44 + 2 * i, s, true));
+	const a = document.createElement("a");
+	a.href = URL.createObjectURL(new Blob([v], { type: "audio/wav" }));
+	a.download = "prose2000.wav";
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+</script>
+</body>
+</html>

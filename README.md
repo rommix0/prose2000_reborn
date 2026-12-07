@@ -82,6 +82,17 @@ in the repository's build folders (`build/`, then any other `build*`), on the sy
 same bitness: the default Windows build is 64-bit, as the usual Python is, and a 32-bit Python needs the 32-bit build
 (`build32` above). A library of the other bitness is skipped, and if none loads the error says so.
 
+## In the browser
+
+`src/web/` builds the library as WebAssembly with a plain page around it, live at
+[rommix0.github.io/prose2000](https://rommix0.github.io/prose2000/). It needs only clang with the wasm32 target
+(winlibs ships one) and no Emscripten: `src/web/libc/` and `prose_web.c` supply the little of the C library it uses.
+Its output is byte-identical to `prose_say -w`.
+
+```
+sh src/web/build.sh <folder>      (writes prose.wasm and index.html; serve the folder over HTTP)
+```
+
 ## Running the tests
 
 ```
@@ -99,6 +110,7 @@ REFERENCE.md §14.
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `src/`                                 | The decompilation, one directory per firmware stage; `src/v1/` is v1.1, `src/tests/` the players and replay tests |
 | `src/dll/`, `src/include/`, `src/cli/` | The speech library, its header and `prose_say`                                                                    |
+| `src/web/`                             | The library as WebAssembly, and its web page                                                                      |
 | `samples/`                             | Programs using the library (the API.md examples)                                                                  |
 | `src/data/`                            | Data extracted from the ROMs (lexicon, rule tables, targets, DSP tables)                                          |
 | `REFERENCE.md`                         | Hardware, firmware and verification notes                                                                         |
