@@ -1,5 +1,7 @@
 # Prose 2000 Reborn
 
+[Try it out in the browser](https://rommix0.github.io/prose2000/)
+
 A C decompilation of the firmware of the Speech Plus / Telesensory Systems **Prose 2000** text-to-speech
 synthesizer (8086 host CPU plus an NEC µPD7720 formant-synthesis DSP). It turns text into speech entirely in C,
 with no emulator and no ROM files.
